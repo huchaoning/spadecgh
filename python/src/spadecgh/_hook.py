@@ -84,8 +84,8 @@ def _serialize_cgh(cgh):
     data = {
         'global': {
             'sigma': float(cgh.sigma),
-            'pixel_size': float(cgh._slm_cls.pixel_size),
-            'resolution': list(cgh._slm_cls.resolution),
+            'pixel_size': float(cgh._slm_obj.pixel_size),
+            'resolution': list(cgh._slm_obj.resolution),
             'algorithm': str(cgh.algo),
             'zeta': float(cgh.zeta)
         },

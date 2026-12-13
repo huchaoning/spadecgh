@@ -55,24 +55,20 @@ If the file already exists, choose a new name or pass `override=True`.
 
 ## Set up your SLM
 
-Define an `SLM` subclass with the device pixel size and resolution, and pass the class to `CGH`:
+Create an `SLM` with the device resolution in `(width, height)` order and the pixel size in micrometers. Pass the instance to `CGH` with `slm_obj=`.
 
 ```python
 from spadecgh import CGH, LG, SLM
 
-class MySLM(SLM):
-    pixel_size = 10
-    resolution = (1024, 768)
-
-cgh = CGH(sigma=100, slm_cls=MySLM)
+slm = SLM(resolution=(1024, 768), pixel_size=10)
+cgh = CGH(sigma=100, slm_obj=slm)
 cgh.add_modes(LG(1, 0), nx_list=500, ny_list=0)
 cgh.cal()
 cgh.show()
 ```
 
-These values are examples; use your device's specifications.
-Use a positive pixel size and positive whole numbers for the resolution.
-The grid is built when the class is defined; define a new class to change it.
+Use your device's specifications. The width and height must be positive whole numbers, and the pixel size must be positive.
+Creating an `SLM` builds the coordinate grid. Reuse the instance for calculations with the same device settings.
 
 Here is a center crop of the LG(1, 0) hologram.
 

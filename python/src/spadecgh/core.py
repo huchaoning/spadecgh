@@ -2,6 +2,7 @@ import numpy as np
 from numpy import pi
 
 from math import factorial
+from operator import index
 
 from scipy.special import hermite, genlaguerre
 
@@ -25,39 +26,39 @@ __all__ = ['SLM', 'HG', 'LG', 'PM', 'CGH']
 
 
 class SLM:
-    @staticmethod
-    def check(inputs):
-        if not (isinstance(inputs, type) and issubclass(inputs, SLM)):
-            raise ValueError('invalid SLM class')
-        return inputs
+    def __init__(self, resolution, pixel_size):
+        width, height = map(index, resolution)
+        pixel_size = float(pixel_size)
+        if width <= 0 or height <= 0:
+            raise ValueError('resolution must contain two positive integers')
+        if pixel_size <= 0 or not np.isfinite(pixel_size):
+            raise ValueError('pixel_size must be finite and positive')
 
-    def __init_subclass__(cls):
-        res = cls.resolution
-        ps = cls.pixel_size
-
-        cls.x, cls.y = np.meshgrid(
-            np.arange(-res[0]/2, res[0]/2) * ps,
-            -np.arange(-res[1]/2, res[1]/2) * ps
+        self.resolution = (width, height)
+        self.pixel_size = pixel_size
+        self.x, self.y = np.meshgrid(
+            np.arange(-width / 2, width / 2) * pixel_size,
+            -np.arange(-height / 2, height / 2) * pixel_size,
         )
+        self.norm_x = self.x / (width * pixel_size)
+        self.norm_y = self.y / (height * pixel_size)
 
-        cls.norm_x = cls.x / (res[0] * ps)
-        cls.norm_y = cls.y / (res[1] * ps)
+    @staticmethod
+    def check(slm_obj):
+        if not isinstance(slm_obj, SLM):
+            raise ValueError('slm_obj must be an SLM instance')
+        return slm_obj
 
 
-
-class _DefaultSLM(SLM):
-    device = 'HoloEye, PLUTO-2-NIR-011'
-
-    pixel_size = 8
-    resolution = (1920, 1080)
+_DEFAULT_SLM = SLM(resolution=(1920, 1080), pixel_size=8)
 
 
 class _FFTUtils:
-    def __init__(self, slm_cls):
-        self.resolution = slm_cls.resolution
+    def __init__(self, slm_obj):
+        self.resolution = slm_obj.resolution
 
-        self.norm_x = np.fft.ifftshift(slm_cls.norm_x) / slm_cls.pixel_size
-        self.norm_y = np.fft.ifftshift(slm_cls.norm_y) / slm_cls.pixel_size
+        self.norm_x = np.fft.ifftshift(slm_obj.norm_x) / slm_obj.pixel_size
+        self.norm_y = np.fft.ifftshift(slm_obj.norm_y) / slm_obj.pixel_size
 
     def fft(self, U_input):
         return np.fft.fft2(U_input)
@@ -142,11 +143,11 @@ class PM(_Mode):
     def is_leaf(self):
         return False
 
-    def wave_function(self, sigma, slm_cls=_DefaultSLM):
+    def wave_function(self, sigma, slm_obj=_DEFAULT_SLM):
         plus, minus = self.flatten()
         norm = len(plus) + len(minus)
-        wf1 = self.mode1.wave_function(sigma, slm_cls)
-        wf2 = self.mode2.wave_function(sigma, slm_cls)
+        wf1 = self.mode1.wave_function(sigma, slm_obj)
+        wf2 = self.mode2.wave_function(sigma, slm_obj)
         if self.pm == '+':
             return (wf1 + wf2) / np.sqrt(norm)
         elif self.pm == '-':
@@ -170,27 +171,14 @@ class HG(_Mode):
         else:
             raise ValueError('n and m must be positive integers')
 
-    # def wave_function(self, sigma, slm_cls=_DefaultSLM):
-    #     SLM.check(slm_cls)
-    #     w0 = 2*sigma
-    #     n, m = self.order_1, self.order_2
-
-    #     x, y = slm_cls.x + self.x_shift, slm_cls.y + self.y_shift
-    #     rho = x**2 + y**2
-
-    #     N = np.sqrt(2**(1-n-m) / (pi * factorial(m) * factorial(n))) / w0
-    #     hx, hy= hermite(n)(2**.5 * x / w0), hermite(m)(2**.5 * y / w0)
-    #     wf = N * hx * hy * np.exp(-rho/(w0**2))
-    #     return wf.astype(complex)
-    
-    def wave_function(self, sigma, slm_cls=_DefaultSLM):
-        SLM.check(slm_cls)
+    def wave_function(self, sigma, slm_obj=_DEFAULT_SLM):
+        SLM.check(slm_obj)
         w0 = 2 * sigma
         n, m = self.order_1, self.order_2
         N = np.sqrt(2**(1-n-m) / (pi * factorial(m) * factorial(n))) / w0
 
-        x = slm_cls.x[0, :] + self.x_shift
-        y = slm_cls.y[:, 0] + self.y_shift
+        x = slm_obj.x[0, :] + self.x_shift
+        y = slm_obj.y[:, 0] + self.y_shift
 
         hx = hermite(n)(2**.5 * x / w0)
         wf_x = (hx * np.exp(-(x ** 2) / w0**2)).astype(complex)
@@ -215,12 +203,12 @@ class LG(_Mode):
         else:
             raise ValueError('l and p must be integers')
 
-    def wave_function(self, sigma, slm_cls=_DefaultSLM):
-        SLM.check(slm_cls)
+    def wave_function(self, sigma, slm_obj=_DEFAULT_SLM):
+        SLM.check(slm_obj)
         w0 = 2*sigma
         l, p = self.order_1, self.order_2
 
-        x, y = slm_cls.x + self.x_shift, slm_cls.y + self.y_shift
+        x, y = slm_obj.x + self.x_shift, slm_obj.y + self.y_shift
         r = np.sqrt(x**2 + y**2)
         phi = np.arctan2(y, x)
 
@@ -232,7 +220,7 @@ class LG(_Mode):
 
 
 class CGH:
-    def __init__(self, sigma: float, quiet=False, slm_cls=_DefaultSLM):
+    def __init__(self, sigma: float, quiet=False, slm_obj=_DEFAULT_SLM):
         self.sigma = sigma
         self._mode_list, self._nx_list, self._ny_list = [], [], []
         self.cgh = None
@@ -241,7 +229,7 @@ class CGH:
         self._is_frozen = False
         self._is_cached = False
 
-        self._slm_cls = SLM.check(slm_cls)
+        self._slm_obj = SLM.check(slm_obj)
         self._cpp_backend = _CppBackend()
 
 
@@ -296,8 +284,8 @@ class CGH:
     def _cal_V(self):
         V = 0
         for i, mode in enumerate(self._mode_list):
-            V = V + (mode.wave_function(self.sigma, self._slm_cls) * 
-                     np.exp(2j*pi * (self._slm_cls.norm_x*self._nx_list[i] + self._slm_cls.norm_y*self._ny_list[i])))
+            V = V + (mode.wave_function(self.sigma, self._slm_obj) *
+                     np.exp(2j*pi * (self._slm_obj.norm_x*self._nx_list[i] + self._slm_obj.norm_y*self._ny_list[i])))
 
         return V
 
@@ -347,7 +335,7 @@ class CGH:
             
             if self._is_frozen and not self._is_cached:
                 V = self._cal_V()
-                self.fft = _FFTUtils(self._slm_cls)
+                self.fft = _FFTUtils(self._slm_obj)
                 self.cache = self.fft.fft(V)
                 self._is_cached = True
             
