@@ -31,7 +31,7 @@ jobs:
           - os: ubuntu-22.04
             platform-name: linux_x64
             artifact-path: "web_app/out/*.AppImage"
-          - os: macos-14
+          - os: macos-15
             platform-name: macos_universal
             artifact-path: |
               web_app/out/*.dmg
