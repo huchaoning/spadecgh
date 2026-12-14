@@ -54,8 +54,12 @@ uninstall:
     pip uninstall spadecgh -y
 
 
-push:
+fast-push:
     git add . && git commit -m "work in progress... | $(date '+%Y-%m-%d %H:%M:%S')" && git push
+
+
+push-tags:
+    git push --atomic origin HEAD --tags
 
 
 test:

@@ -8,15 +8,14 @@ def _enable_notebook_events():
     ipython = sys.modules.get('IPython')
     shell = ipython.get_ipython() if ipython else None
 
-    if getattr(shell, "kernel", None) is None:
+    if getattr(shell, 'kernel', None) is None:
         return
 
-    shell.enable_gui("tk")
+    shell.enable_gui('tk')
 
 
 class EasySLM:
     def __init__(self, width, height, x=100, y=100):
-        _enable_notebook_events()
         self.root = tk.Tk()
         self.root.overrideredirect(True)
         self.root.geometry(f'{width}x{height}{x:+d}{y:+d}')
@@ -32,3 +31,6 @@ class EasySLM:
 
     def exit(self):
         self.root.destroy()
+
+
+_enable_notebook_events()
